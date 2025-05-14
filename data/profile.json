@@ -1,0 +1,5 @@
+{
+  "services": ["ssh", "cron"],
+  "techniques": ["T1059", "T1068"],
+  "subtechniques": ["T1059.004"]
+}

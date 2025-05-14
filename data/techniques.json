@@ -1,0 +1,30 @@
+{
+  "T1059": {
+    "name": "Command and Scripting Interpreter",
+    "general_rules": [
+      {
+        "rule": "-a always,exit -F arch=b64 -S execve -k exec_all",
+        "explanation": "Logs all executions of binaries on 64-bit systems."
+      }
+    ],
+    "service_rules": {
+      "ssh": [
+        {
+          "rule": "-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/ssh -k ssh_exec",
+          "explanation": "Monitors SSH client executions."
+        }
+      ]
+    },
+    "subtechniques": {
+      "T1059.004": {
+        "name": "Unix Shell",
+        "general_rules": [
+          {
+            "rule": "-w /bin/bash -p x -k bash_exec",
+            "explanation": "Tracks execution of the Bash shell."
+          }
+        ]
+      }
+    }
+  }
+}
