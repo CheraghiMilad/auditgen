@@ -1,110 +1,125 @@
 # auditgen
 
-The idea for this tool came from real-world challenges I encountered while working with various organizations:
+Auditgen is a command-line tool designed to generate tailored `auditd` rules based on specific **services** and **MITRE ATT\&CK** techniques/sub-techniques. The idea for this tool emerged from real-world challenges encountered while working with various organizations:
 
-1. The `default auditd configuration` generates an overwhelming amount of logs, making it difficult for many companies to store, manage, and retain them efficiently.
+1. The **default auditd configuration** produces an overwhelming amount of logs, making it difficult for many companies to store, manage, and retain them efficiently.
+2. In production environments—especially in **service-oriented companies**—the overhead caused by default audit rules led to serious performance issues and disruptions in service delivery.
 
-2. In production environments—especially in `service-oriented companies` —the auditd overhead caused by default rules led to serious performance issues and disrupted service delivery.
+Auditgen addresses these problems by producing focused, role-specific audit rules tailored to each client or server’s actual function within the network. This significantly reduces log volume and system overhead, while empowering blue teams to create custom configurations based on real threats.
 
-This tool aims to generate focused, role-specific audit rules, tailored to each client or server’s actual purpose in the network.
-By doing so, it significantly reduces log volume and system overhead, while also empowering blue teams to create custom auditd configurations based on **services**, **techniques**, or **sub-techniques** from the **MITRE ATT&CK** framework
+---
 
-## Auditd Rule Generator CLI
+## 🔧 Key Features
 
-A simple command-line tool to generate `auditd` rules based on **services** and **MITRE ATT&CK** techniques.  
-This project allows you to input **service names**, **techniques**, and **sub-techniques** to extract relevant audit rules and save them to a file.
+* **Service-Based Rules**: Generate file monitoring (`-w`) and syscall auditing (`-a`) rules by service name.
+* **MITRE ATT\&CK Integration**: Retrieve rules linked to specific techniques and sub-techniques (e.g., `T1059`, `T1059.003`).
+* **Tactic Filtering**: Filter service rules by MITRE ATT\&CK tactic (case-insensitive).
+* **Rule Type Filters**: Choose between `watch`, `syscall`, or `all` rule types.
+* **Listing Utilities**: Display available services or techniques using `--list service` or `--list technique`.
+* **Organized Output**: Rules are grouped under clear headers (e.g., `# === Service: ssh ===`, `# === Technique: T1059 ===`).
 
+---
 
-## Project Structure
+## 📁 Project Structure
+
 ```
-/
+/ (project root)
 ├── data/
-│ ├── service_rules.json # Rules related to services
-│ ├── technique_rules.json # Rules related to techniques
-│ └── sub_technique_rules.json # Rules related to sub-techniques
-├── output/ # Default folder for output files
-├── auditgen.py # Main script of the project
-└── README.md # This README file
+│   ├── service_rules.json           # Service-specific rule definitions
+│   └── techniques_combined.json     # MITRE ATT&CK techniques & sub-techniques
+├── generator/
+│   └── auditgen.py                  # Main CLI script
+├── output/                          # Default output directory for generated rules
+└── README.md                        # This documentation file
 ```
 
-## Requirements
+---
 
-1. Python 3.7 or higher  
-2. Install the required package:  
+## 🛠 Requirements
+
+* Python 3.7+
+* Dependencies:
+
+  ```bash
+  colorama package
+  ```
+
+---
+
+## 🚀 Installation
+
+1. **Clone the repository**:
+
+   ```bash
+   git clone <repo-url> auditgen
+   cd auditgen/generator
+   ```
+2. **Install dependencies**:
+
+   ```bash
+   pip install colorama
+   ```
+
+---
+
+## 📌 Usage
 
 ```bash
-pip3 install colorama
+python3 generator/auditgen.py [OPTIONS]
 ```
 
-## How to Run
+### Options
 
-```bash
-python3 auditgen.py [OPTIONS]
-```
+| Option        | Description                                                                  |
+| ------------- | ---------------------------------------------------------------------------- |
+| `--service`   | List of services with optional rule type filter (e.g., `ssh:watch`).         |
+| `--technique` | List of MITRE ATT\&CK techniques/sub-techniques (e.g., `T1059.003:syscall`). |
+| `--tactic`    | Filter service rules by MITRE ATT\&CK tactic (e.g., `Execution`).            |
+| `--output`    | Output file path (default: `output/audit.rules`).                            |
+| `--list`      | Print available services or techniques (`service` or `technique`).           |
 
+### Rule Types
 
-#### Option	Description
+* `watch`: Includes rules starting with `-w` (file system monitoring)
+* `syscall`: Includes rules starting with `-a` (syscall auditing)
+* `all`: Includes both (default)
 
-* --service	::: List of services with optional rule type filter.  
-    * Format: name:type e.g., ssh:watch cron:syscall
+---
 
-* --technique ::: List of MITRE ATT&CK techniques in the same format as services.
-    * Format: name:type e.g., T1059:watch T1563:syscall
+## 🧪 Examples
 
-* --sub-technique	List of MITRE ATT&CK sub-techniques in the same format
-    * Format: name:type e.g., T1059.004:watch T1563.001:syscall
+1. **Generate watch rules for SSH service**:
 
-* --output	Output file name (default: output/audit.rules)
+   ```bash
+   python3 auditgen.py --service ssh:watch
+   ```
 
+2. **Generate all rules for MITRE technique T1059**:
 
-## Rule types can be one of:
+   ```bash
+   python3 auditgen.py --technique T1059
+   ```
 
-* Rules that monitor file paths (rules starting with `-w`)
+3. **Generate syscall rules for T1059.003 sub-technique**:
 
-* Rules that monitor system calls (rules starting with `-a`)
+   ```bash
+   python3 auditgen.py --technique T1059.003:syscall
+   ```
 
-* All related rules (this is the default)
+4. **Filter SSH rules by Execution tactic**:
 
-    
-## Usage Examples
+   ```bash
+   python3 auditgen.py --service ssh --tactic Execution
+   ```
 
-1. Generate watch type rules for the ssh service only:
+---
 
-    ```bash
-    python auditgen.py --service ssh:watch
-    ```
+## 🤝 Contributing
 
-2. Generate all rules related to the MITRE ATT&CK technique T1059:
+Contributions are welcome! If you’d like to add new services, techniques, or bug fixes, feel free to open an issue or submit a pull request.
 
-    ```bash
-    python auditgen.py --technique T1059
-    ```
+---
 
-3. Generate rules for a specific sub-technique:
+## 📄 License
 
-    ```bash
-    python auditgen.py --sub-technique T1059.001:syscall
-    ```
-
-4. Generate combined rules for multiple services and techniques with different filters and save to a custom file:
-
-    ```bash
-    python auditgen.py --service ssh:watch cron:syscall --technique T1059:all T1003:watch
-    ```
-
-5. Mix services, techniques, and sub-techniques together:
-
-    ```bash
-    python auditgen.py --service ssh --technique T1059 --sub-technique T1059.003:watch
-    ```
-
-
-## Contributing
-
-#### Pull requests, ideas, and feedback are welcome!
-Feel free to contribute by adding new services or techniques to the JSON datasets If you have any questions or need further help, just ask!
-
-
-## License
-
-#### This project is licensed under the MIT License.
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for more information.
