@@ -1,152 +1,99 @@
 {
-    "auditd-------": [
-    {
-      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
-      "description": ""
-    },
-    {
-      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
-      "description": ""
-    }
-  ],
-  "ssh": [
-    {
-      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config_modification",
-      "description": "# Monitor SSH daemon configuration"
-    },
-    {
-      "rule": "-w /usr/sbin/sshd -p x -k ssh_binary_exec",
-      "description": "# Monitor SSH binary"
-    },
-    {
-      "rule": "-w /home/*/.ssh/ -p wa -k ssh_authorized_keys_changes",
-      "description": "# Monitor authorized_keys file for all users"
-    },
-    {
-      "rule": "-w /root/.ssh/authorized_keys -p wa -k ssh_root_authorized_keys",
-      "description": "# Monitor authorized_keys file for root users"
-    },
-    {
-      "rule": "-w /home/*/.ssh/ -p wa -k ssh_user_config",
-      "description": "# Monitor known_hosts and config in user directories (for lateral movement)"
-    },
-    {
-      "rule": "-w /root/.ssh/config -p wa -k ssh_root_config",
-      "description": "# Monitor known_hosts and config in root directories (for lateral movement)"
-    },
-    {
-      "rule": "-w /home/*/.ssh/ -p wa -k ssh_private_keys",
-      "description": "# Monitor creation/modification of user-level private keys"
-    },
-    {
-      "rule": "-w /root/.ssh/id_rsa -p wa -k ssh_root_private_keys",
-      "description": "# Monitor creation/modification of root-level private keys"
-    },
-    {
-      "rule": "-w /etc/pam.d/sshd -p wa -k ssh_pam_config",
-      "description": "# Monitor PAM config for SSH (used in auth)"
-    },
-    {
-      "rule": "-w /etc/systemd/system/sshd.service -p wa -k ssh_service_unit",
-      "description": "# Monitor SSH service unit in systemd"
-    },
-    {
-      "rule": "-w /usr/lib/systemd/system/sshd.service -p wa -k ssh_service_unit",
-      "description": "# Monitor SSH service unit in systemd"
-    }
-  ],
-  "cron": [
-    {
-      "rule": "-w /etc/crontab -p wa -k cron_jobs",
-      "description": ""
-    },
-    {
-      "rule": "-w /etc/cron.d/ -p wa -k cron_jobs",
-      "description": ""
-    },
-    {
-      "rule": "-a /etc/cron.d/ -s exeve -k cron_jobs",
-      "description": ""
-    }
-  ],
-    "nginx": [
-    {
-      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
-      "description": ""
-    },
-    {
-      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
-      "description": ""
-    }
-  ],
-    "apache2": [
-    {
-      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
-      "description": ""
-    },
-    {
-      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
-      "description": ""
-    }
-  ],
-    "mysql": [
-    {
-      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
-      "description": ""
-    },
-    {
-      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
-      "description": ""
-    }
-  ],
-    "docker": [
-    {
-      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
-      "description": ""
-    },
-    {
-      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
-      "description": ""
-    }
-  ],
-    "vsftpd": [
-    {
-      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
-      "description": ""
-    },
-    {
-      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
-      "description": ""
-    }
-  ],
-    "postfix": [
-    {
-      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
-      "description": ""
-    },
-    {
-      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
-      "description": ""
-    }
-  ],
-    "systemd": [
-    {
-      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
-      "description": ""
-    },
-    {
-      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
-      "description": ""
-    }
-  ],
-    "iptables": [
-    {
-      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
-      "description": ""
-    },
-    {
-      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
-      "description": ""
-    }
-  ]
+  "ssh": {
+    "watch": [
+      {
+        "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config_modification",
+        "tactic": "Defense Evasion",
+        "technique": "Impair Defenses",
+        "sub-technique": "T1562.001",
+        "description": "Monitor SSH daemon configuration"
+      },
+      {
+        "rule": "-w /usr/sbin/sshd -p x -k ssh_binary_exec",
+        "tactic": "Execution",
+        "technique": "Command and Scripting Interpreter",
+        "sub-technique": "T1059.003",
+        "description": "Monitor SSH binary execution"
+      },
+      {
+        "rule": "-w /home/*/.ssh/ -p wa -k ssh_authorized_keys_changes",
+        "tactic": "Persistence",
+        "technique": "Account Manipulation",
+        "sub-technique": "T1098.004",
+        "description": "Monitor authorized_keys file for all users"
+      },
+      {
+        "rule": "-w /root/.ssh/authorized_keys -p wa -k ssh_root_authorized_keys",
+        "tactic": "Persistence",
+        "technique": "Account Manipulation",
+        "sub-technique": "T1098.004",
+        "description": "Monitor authorized_keys file for root users"
+      },
+      {
+        "rule": "-w /home/*/.ssh/ -p wa -k ssh_user_config",
+        "tactic": "Lateral Movement",
+        "technique": "Remote Services",
+        "sub-technique": "T1021.004",
+        "description": "Monitor known_hosts and config in user directories (for lateral movement)"
+      },
+      {
+        "rule": "-w /root/.ssh/config -p wa -k ssh_root_config",
+        "tactic": "Lateral Movement",
+        "technique": "Remote Services",
+        "sub-technique": "T1021.004",
+        "description": "Monitor known_hosts and config in root directories (for lateral movement)"
+      },
+      {
+        "rule": "-w /home/*/.ssh/ -p wa -k ssh_private_keys",
+        "tactic": "Credential Access",
+        "technique": "Steal or Forge Authentication Certificates",
+        "sub-technique": "T1649",
+        "description": "Monitor creation/modification of user-level private keys"
+      },
+      {
+        "rule": "-w /root/.ssh/id_rsa -p wa -k ssh_root_private_keys",
+        "tactic": "Credential Access",
+        "technique": "Steal or Forge Authentication Certificates",
+        "sub-technique": "T1649",
+        "description": "Monitor creation/modification of root-level private keys"
+      },
+      {
+        "rule": "-w /etc/pam.d/sshd -p wa -k ssh_pam_config",
+        "tactic": "Defense Evasion",
+        "technique": "Modify Authentication Process",
+        "sub-technique": "T1556.003",
+        "description": "Monitor PAM config for SSH (used in auth)"
+      },
+      {
+        "rule": "-w /etc/systemd/system/sshd.service -p wa -k ssh_service_unit",
+        "tactic": "Persistence",
+        "technique": "Modify System Process",
+        "sub-technique": "T1543.002",
+        "description": "Monitor SSH service unit in systemd"
+      },
+      {
+        "rule": "-w /usr/lib/systemd/system/sshd.service -p wa -k ssh_service_unit",
+        "tactic": "Persistence",
+        "technique": "Modify System Process",
+        "sub-technique": "T1543.002",
+        "description": "Monitor SSH service unit in systemd"
+      }
+    ],
+    "syscall": [
+      {
+        "rule": "-a always,exit -F arch=b64 -S execve -F exe=/usr/sbin/sshd",
+        "tactic": "Execution",
+        "technique": "Command and Scripting Interpreter",
+        "sub-technique": "T1059.003",
+        "description": "Detects execution of ssh daemon as part of remote shell access"
+      },
+      {
+        "rule": "-a always,exit -F arch=b64 -S open -F exe=/usr/sbin/sshd",
+        "tactic": "Execution",
+        "technique": "Command and Scripting Interpreter",
+        "sub-technique": "T1059.003",
+        "description": "Monitors file open operations by sshd binary"
+      }
+    ]
+  }
 }

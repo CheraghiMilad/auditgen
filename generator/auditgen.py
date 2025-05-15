@@ -30,6 +30,15 @@ def filter_rules(rules, rule_type):
             filtered.append(rule)
     return filtered
 
+def filter_service_rules(service_data, rule_type):
+    if rule_type == 'all':
+        all_rules = []
+        for key in ['watch', 'syscall']:
+            if key in service_data:
+                all_rules.extend(service_data[key])
+        return all_rules
+    return service_data.get(rule_type, [])
+
 def parse_name_type_list(arg_list):
     valid_types = {'watch', 'syscall', 'all'}
     parsed = []
@@ -47,13 +56,10 @@ def parse_name_type_list(arg_list):
     return parsed
 
 def process_techniques_combined(techniques_list, combined_data):
-    """
-    Process MITRE techniques and sub-techniques from combined JSON.
-    """
     rules = []
 
     for tech_id, rule_type in techniques_list:
-        if '.' in tech_id:  # sub-technique
+        if '.' in tech_id:
             base, sub = tech_id.split('.', 1)
             if base in combined_data and 'subtechniques' in combined_data[base]:
                 sub_key = f"{base}.{sub}"
@@ -69,7 +75,7 @@ def process_techniques_combined(techniques_list, combined_data):
                     print(f"{Fore.RED}[-] Sub-technique not found: {sub_key}")
             else:
                 print(f"{Fore.RED}[-] Technique or sub-techniques section missing: {tech_id}")
-        else:  # main technique
+        else:
             if tech_id in combined_data:
                 tech_obj = combined_data[tech_id]
                 matched = filter_rules(tech_obj.get('rules', []), rule_type)
@@ -79,7 +85,6 @@ def process_techniques_combined(techniques_list, combined_data):
                 else:
                     print(f"{Fore.YELLOW}[!] No matching rules for technique: {tech_id}")
 
-                # add sub-techniques
                 sub_techs = tech_obj.get('subtechniques', {})
                 for sub_id, sub_obj in sub_techs.items():
                     matched_sub = filter_rules(sub_obj.get('rules', []), rule_type)
@@ -96,12 +101,12 @@ def generate_rules(services, techniques, output_path):
 
     rules = []
 
-    # Services section (unchanged)
     if services:
         print(f"{Fore.CYAN}\n[ Services ]")
         for name, rule_type in services:
             if name in service_rules:
-                matched_rules = filter_rules(service_rules[name], rule_type)
+                service_data = service_rules[name]
+                matched_rules = filter_service_rules(service_data, rule_type)
                 if matched_rules:
                     print(f"{Fore.GREEN}[+] {len(matched_rules)} {rule_type} rule(s) for service: {name}")
                 else:
@@ -110,7 +115,6 @@ def generate_rules(services, techniques, output_path):
             else:
                 print(f"{Fore.RED}[-] Service not found: {name}")
 
-    # Techniques and sub-techniques (combined now)
     if techniques:
         print(f"{Fore.CYAN}\n[ MITRE Techniques ]")
         rules.extend(process_techniques_combined(techniques, combined_techniques))
@@ -143,28 +147,93 @@ def generate_rules(services, techniques, output_path):
     except Exception as e:
         print(f"{Fore.RED}[Error] Failed to write to file '{output_path}': {e}")
 
+def check_strict_filter_consistency(services, techniques):
+    all_filters = [rule_type for _, rule_type in services + techniques]
+    unique_filters = set(all_filters)
+
+    if len(unique_filters) > 1:
+        print(f"{Fore.RED}[Error] Inconsistent filter types detected among services and techniques:")
+        print(f"         Found: {', '.join(unique_filters)}")
+        print("         All filters must be the same (e.g., all 'watch' or all 'syscall').")
+        return False
+    return True
+
+def list_items(list_type):
+    if list_type == 'service':
+        services = load_json_rules('data/service_rules.json')
+        if services:
+            print(f"{Fore.CYAN}[Available Services]")
+            for key in sorted(services.keys()):
+                print(f" - {key}")
+    elif list_type == 'technique':
+        techniques = load_json_rules('data/techniques_combined.json')
+        if techniques:
+            print(f"{Fore.CYAN}[Available Techniques]")
+            for tech_id in sorted(techniques.keys()):
+                print(f" - {tech_id}")
+                subtechs = techniques[tech_id].get('subtechniques', {})
+                for sub_id in sorted(subtechs.keys()):
+                    print(f"   - {sub_id}")
+    else:
+        print(f"{Fore.RED}[Error] Invalid list type: {list_type}. Use 'service' or 'technique'.")
+
 def create_parser():
     parser = argparse.ArgumentParser(
-        description='Auditd Rule Generator CLI - Generate auditd rules based on services and MITRE ATT&CK techniques',
+        prog='auditgen.py',
+        description=(
+            'Auditd Rule Generator CLI\n'
+            'Generate auditd rules based on system services and MITRE ATT&CK techniques.'
+        ),
         formatter_class=argparse.RawTextHelpFormatter
     )
+
     common_help = (
-        'List of targets with optional rule type filter\n'
-        'Format: name:type\n'
-        'Example: ssh:watch T1059:syscall T1059.003:all\n'
+        'Provide a list of items with optional rule type filter.\n'
+        'Format : name:type\n'
+        'Example: ssh:watch T1059:syscall T1059.003:all\n\n'
         'Types:\n'
-        '  watch   - rules starting with -w\n'
-        '  syscall - rules starting with -a\n'
-        '  all     - include all rules (default)'
+        '  watch   - Only rules starting with "-w"\n'
+        '  syscall - Only rules starting with "-a"\n'
+        '  all     - Include all rule types (default)'
     )
-    parser.add_argument('--service', nargs='+', help=f"Target services.\n{common_help}")
-    parser.add_argument('--technique', nargs='+', help=f"MITRE ATT&CK technique or sub-technique IDs.\n{common_help}")
-    parser.add_argument('--output', default='output/audit.rules', help='Output file path (default: output/audit.rules)')
+
+    parser.add_argument(
+        '--service',
+        nargs='+',
+        metavar='SERVICE[:TYPE]',
+        help=f'Target services.\n{common_help}'
+    )
+
+    parser.add_argument(
+        '--technique',
+        nargs='+',
+        metavar='TECHNIQUE[:TYPE]',
+        help=f'MITRE ATT&CK technique or sub-technique IDs.\n{common_help}'
+    )
+
+    parser.add_argument(
+        '--output',
+        default='output/audit.rules',
+        metavar='PATH',
+        help='Output file path (default: output/audit.rules)'
+    )
+
+    parser.add_argument(
+        '--list',
+        choices=['service', 'technique'],
+        help='List available services or MITRE techniques.'
+    )
+
     return parser
+
 
 def main():
     parser = create_parser()
     args = parser.parse_args()
+
+    if args.list:
+        list_items(args.list)
+        return
 
     if not any([args.service, args.technique]):
         parser.print_help()
@@ -172,6 +241,9 @@ def main():
 
     services = parse_name_type_list(args.service)
     techniques = parse_name_type_list(args.technique)
+
+    if not check_strict_filter_consistency(services, techniques):
+        return
 
     generate_rules(services, techniques, args.output)
 
