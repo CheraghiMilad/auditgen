@@ -1,0 +1,26 @@
+# # Monitor SSH daemon configuration
+-w /etc/ssh/sshd_config -p wa -k ssh_config_modification
+# # Monitor SSH binary
+-w /usr/sbin/sshd -p x -k ssh_binary_exec
+# # Monitor authorized_keys file for all users
+-w /home/*/.ssh/ -p wa -k ssh_authorized_keys_changes
+# # Monitor authorized_keys file for root users
+-w /root/.ssh/authorized_keys -p wa -k ssh_root_authorized_keys
+# # Monitor known_hosts and config in user directories (for lateral movement)
+-w /home/*/.ssh/ -p wa -k ssh_user_config
+# # Monitor known_hosts and config in root directories (for lateral movement)
+-w /root/.ssh/config -p wa -k ssh_root_config
+# # Monitor creation/modification of user-level private keys
+-w /home/*/.ssh/ -p wa -k ssh_private_keys
+# # Monitor creation/modification of root-level private keys
+-w /root/.ssh/id_rsa -p wa -k ssh_root_private_keys
+# # Monitor PAM config for SSH (used in auth)
+-w /etc/pam.d/sshd -p wa -k ssh_pam_config
+# # Monitor SSH service unit in systemd
+-w /etc/systemd/system/sshd.service -p wa -k ssh_service_unit
+# # Monitor SSH service unit in systemd
+-w /usr/lib/systemd/system/sshd.service -p wa -k ssh_service_unit
+# Execve syscall rule
+-a always,exit -F arch=b64 -S execve
+# PowerShell exec
+-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/powershell

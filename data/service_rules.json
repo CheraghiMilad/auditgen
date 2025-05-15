@@ -1,26 +1,152 @@
 {
-  "ssh": [
+    "auditd-------": [
     {
       "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
-      "description": "Service - Monitor SSH command execution"
+      "description": ""
     },
     {
       "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
-      "description": "Service - Monitor changes to SSH daemon configuration file"
+      "description": ""
+    }
+  ],
+  "ssh": [
+    {
+      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config_modification",
+      "description": "# Monitor SSH daemon configuration"
+    },
+    {
+      "rule": "-w /usr/sbin/sshd -p x -k ssh_binary_exec",
+      "description": "# Monitor SSH binary"
+    },
+    {
+      "rule": "-w /home/*/.ssh/ -p wa -k ssh_authorized_keys_changes",
+      "description": "# Monitor authorized_keys file for all users"
+    },
+    {
+      "rule": "-w /root/.ssh/authorized_keys -p wa -k ssh_root_authorized_keys",
+      "description": "# Monitor authorized_keys file for root users"
+    },
+    {
+      "rule": "-w /home/*/.ssh/ -p wa -k ssh_user_config",
+      "description": "# Monitor known_hosts and config in user directories (for lateral movement)"
+    },
+    {
+      "rule": "-w /root/.ssh/config -p wa -k ssh_root_config",
+      "description": "# Monitor known_hosts and config in root directories (for lateral movement)"
+    },
+    {
+      "rule": "-w /home/*/.ssh/ -p wa -k ssh_private_keys",
+      "description": "# Monitor creation/modification of user-level private keys"
+    },
+    {
+      "rule": "-w /root/.ssh/id_rsa -p wa -k ssh_root_private_keys",
+      "description": "# Monitor creation/modification of root-level private keys"
+    },
+    {
+      "rule": "-w /etc/pam.d/sshd -p wa -k ssh_pam_config",
+      "description": "# Monitor PAM config for SSH (used in auth)"
+    },
+    {
+      "rule": "-w /etc/systemd/system/sshd.service -p wa -k ssh_service_unit",
+      "description": "# Monitor SSH service unit in systemd"
+    },
+    {
+      "rule": "-w /usr/lib/systemd/system/sshd.service -p wa -k ssh_service_unit",
+      "description": "# Monitor SSH service unit in systemd"
     }
   ],
   "cron": [
     {
       "rule": "-w /etc/crontab -p wa -k cron_jobs",
-      "description": "Service - Monitor changes to crontab file"
+      "description": ""
     },
     {
       "rule": "-w /etc/cron.d/ -p wa -k cron_jobs",
-      "description": "Service - Monitor changes to cron.d directory"
+      "description": ""
     },
     {
       "rule": "-a /etc/cron.d/ -s exeve -k cron_jobs",
-      "description": "Service - syscal changes to cron.d directory"
+      "description": ""
+    }
+  ],
+    "nginx": [
+    {
+      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
+      "description": ""
+    },
+    {
+      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
+      "description": ""
+    }
+  ],
+    "apache2": [
+    {
+      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
+      "description": ""
+    },
+    {
+      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
+      "description": ""
+    }
+  ],
+    "mysql": [
+    {
+      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
+      "description": ""
+    },
+    {
+      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
+      "description": ""
+    }
+  ],
+    "docker": [
+    {
+      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
+      "description": ""
+    },
+    {
+      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
+      "description": ""
+    }
+  ],
+    "vsftpd": [
+    {
+      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
+      "description": ""
+    },
+    {
+      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
+      "description": ""
+    }
+  ],
+    "postfix": [
+    {
+      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
+      "description": ""
+    },
+    {
+      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
+      "description": ""
+    }
+  ],
+    "systemd": [
+    {
+      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
+      "description": ""
+    },
+    {
+      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
+      "description": ""
+    }
+  ],
+    "iptables": [
+    {
+      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
+      "description": ""
+    },
+    {
+      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
+      "description": ""
     }
   ]
 }
