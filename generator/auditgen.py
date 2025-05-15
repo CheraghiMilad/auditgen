@@ -99,7 +99,7 @@ def generate_rules(services, techniques, output_path):
     service_rules = load_json_rules('data/service_rules.json')
     combined_techniques = load_json_rules('data/techniques_combined.json')
 
-    rules = []
+    categorized_rules = []  # List of tuples (category_name, [rules])
 
     if services:
         print(f"{Fore.CYAN}\n[ Services ]")
@@ -109,17 +109,55 @@ def generate_rules(services, techniques, output_path):
                 matched_rules = filter_service_rules(service_data, rule_type)
                 if matched_rules:
                     print(f"{Fore.GREEN}[+] {len(matched_rules)} {rule_type} rule(s) for service: {name}")
+                    categorized_rules.append((f"Service: {name}", matched_rules))
                 else:
                     print(f"{Fore.YELLOW}[!] 0 {rule_type} rule(s) found for service: {name}")
-                rules.extend(matched_rules)
             else:
                 print(f"{Fore.RED}[-] Service not found: {name}")
 
     if techniques:
         print(f"{Fore.CYAN}\n[ MITRE Techniques ]")
-        rules.extend(process_techniques_combined(techniques, combined_techniques))
+        for tech_id, rule_type in techniques:
+            matched_rules = []
+            if '.' in tech_id:
+                base, sub = tech_id.split('.', 1)
+                if base in combined_techniques and 'subtechniques' in combined_techniques[base]:
+                    sub_key = f"{base}.{sub}"
+                    sub_data = combined_techniques[base]['subtechniques'].get(sub_key)
+                    if sub_data:
+                        matched = filter_rules(sub_data['rules'], rule_type)
+                        if matched:
+                            print(f"{Fore.GREEN}[+] {len(matched)} {rule_type} rule(s) for sub-technique: {sub_key}")
+                            matched_rules.extend(matched)
+                        else:
+                            print(f"{Fore.YELLOW}[!] No matching rules for sub-technique: {sub_key}")
+                    else:
+                        print(f"{Fore.RED}[-] Sub-technique not found: {sub_key}")
+                else:
+                    print(f"{Fore.RED}[-] Technique or sub-techniques section missing: {tech_id}")
+            else:
+                if tech_id in combined_techniques:
+                    tech_obj = combined_techniques[tech_id]
+                    matched = filter_rules(tech_obj.get('rules', []), rule_type)
+                    if matched:
+                        print(f"{Fore.GREEN}[+] {len(matched)} {rule_type} rule(s) for technique: {tech_id}")
+                        matched_rules.extend(matched)
+                    else:
+                        print(f"{Fore.YELLOW}[!] No matching rules for technique: {tech_id}")
 
-    if not rules:
+                    sub_techs = tech_obj.get('subtechniques', {})
+                    for sub_id, sub_obj in sub_techs.items():
+                        matched_sub = filter_rules(sub_obj.get('rules', []), rule_type)
+                        if matched_sub:
+                            print(f"{Fore.GREEN}[+] {len(matched_sub)} {rule_type} rule(s) for sub-technique: {sub_id}")
+                            matched_rules.extend(matched_sub)
+                else:
+                    print(f"{Fore.RED}[-] Technique not found: {tech_id}")
+
+            if matched_rules:
+                categorized_rules.append((f"Technique: {tech_id}", matched_rules))
+
+    if not categorized_rules:
         print(f"{Fore.YELLOW}\n[!] No matching rules found. Output file will not be created.")
         return
 
@@ -136,13 +174,16 @@ def generate_rules(services, techniques, output_path):
 
     try:
         with open(output_path, 'w', encoding='utf-8') as f:
-            for rule in rules:
-                if isinstance(rule, dict):
-                    if 'description' in rule:
-                        f.write(f"# {rule['description']}\n")
-                    f.write(rule['rule'] + '\n')
-                else:
-                    f.write(str(rule) + '\n')
+            for category, rules in categorized_rules:
+                f.write(f"# === {category} ===\n")
+                for rule in rules:
+                    if isinstance(rule, dict):
+                        if 'description' in rule:
+                            f.write(f"# {rule['description']}\n")
+                        f.write(rule['rule'] + '\n')
+                    else:
+                        f.write(str(rule) + '\n')
+                f.write('\n')  # separate categories with a blank line
         print(f"{Fore.MAGENTA}\n✅ Rules written to: {os.path.abspath(output_path)}")
     except Exception as e:
         print(f"{Fore.RED}[Error] Failed to write to file '{output_path}': {e}")
