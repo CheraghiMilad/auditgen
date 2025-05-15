@@ -1,0 +1,8 @@
+{
+  "T1059.004": [
+    {
+      "rule": "-w /bin/bash -p x -k bash_monitor",
+      "description": "Sub-Technique - Windows Command Shell"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "ssh": [
+    {
+      "rule": "-w /usr/bin/ssh -p x -k ssh_exec",
+      "description": "Service - Monitor SSH command execution"
+    },
+    {
+      "rule": "-w /etc/ssh/sshd_config -p wa -k ssh_config",
+      "description": "Service - Monitor changes to SSH daemon configuration file"
+    }
+  ],
+  "cron": [
+    {
+      "rule": "-w /etc/crontab -p wa -k cron_jobs",
+      "description": "Service - Monitor changes to crontab file"
+    },
+    {
+      "rule": "-w /etc/cron.d/ -p wa -k cron_jobs",
+      "description": "Service - Monitor changes to cron.d directory"
+    },
+    {
+      "rule": "-a /etc/cron.d/ -s exeve -k cron_jobs",
+      "description": "Service - syscal changes to cron.d directory"
+    }
+  ]
+}

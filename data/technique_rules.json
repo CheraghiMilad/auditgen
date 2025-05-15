@@ -1,0 +1,12 @@
+{
+  "T1059": [
+    {
+      "rule": "-a always,exit -F arch=b64 -S execve -k exec_log",
+      "description": "Technique - Command and Scripting Interpreter"
+    },
+    {
+      "rule": "-w /proc -S execve -k exec_log",
+      "description": "Technique - Command and Scripting Interpreter"
+    }
+  ]
+}
