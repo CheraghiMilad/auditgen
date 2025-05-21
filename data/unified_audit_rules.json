@@ -1,0 +1,137 @@
+{
+  "Tactic_Execution": {
+    "description": "Adversaries try to run malicious code.",
+    "techniques": {
+      "T1059": {
+        "name": "Command and Scripting Interpreter",
+        "description": "Adversaries may abuse command and scripting interpreters to execute commands, scripts, or binaries.",
+        "rules": [
+          {
+            "id": "rule_T1059_generic_001",
+            "rule_string": "-a always,exit -F arch=b64 -S execve",
+            "description": "Generic execve syscall rule for interpreter execution.",
+            "noisy": false,
+            "services": []
+          },
+          {
+            "id": "rule_T1059_generic_002",
+            "rule_string": "-a always,exit -F arch=b64 -S chmod -F a0=0100777",
+            "description": "Monitor for chmod 777 on any file (very noisy, broad technique relevance).",
+            "noisy": true,
+            "services": []
+          }
+        ],
+        "subtechniques": {
+          "T1059.001": {
+            "name": "PowerShell",
+            "description": "Adversaries may abuse PowerShell commands and scripts for execution.",
+            "rules": [
+              {
+                "id": "rule_T1059_001_001",
+                "rule_string": "-w /bin/bash -p x -k bash_execution",
+                "description": "Monitor /bin/bash execution (specific to scripting interpreters).",
+                "noisy": false,
+                "services": ["bash", "cron"]
+              },
+              {
+                "id": "rule_T1059_001_002",
+                "rule_string": "-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/python",
+                "description": "Monitor python execution (can be noisy depending on environment).",
+                "noisy": true,
+                "services": ["python_scripts", "web_apps"]
+              }
+            ]
+          },
+          "T1059.003": {
+            "name": "Windows Command Shell",
+            "description": "Adversaries may abuse the Windows Command Shell for execution.",
+            "rules": [
+              {
+                "id": "rule_T1059_003_001",
+                "rule_string": "-a always,exit -F arch=b64 -S execve -F exe=/usr/bin/cmd",
+                "description": "Monitor generic cmd execution.",
+                "noisy": false,
+                "services": ["windows_service"]
+              }
+            ]
+          }
+        }
+      },
+      "T1053": {
+        "name": "Scheduled Task/Job",
+        "description": "Adversaries may abuse task scheduling functionality to establish persistence or to execute a malicious payload.",
+        "rules": [
+          {
+            "id": "rule_T1053_generic_001",
+            "rule_string": "-w /etc/cron.d/ -p wa -k cron_config_mod_parent",
+            "description": "Monitor cron.d directory for modifications (broader than specific crontabs).",
+            "noisy": false,
+            "services": ["cron", "systemd"]
+          }
+        ],
+        "subtechniques": {
+          "T1053.003": {
+            "name": "Cron Job",
+            "description": "Adversaries may abuse cron jobs to execute commands or scripts.",
+            "rules": [
+              {
+                "id": "rule_T1053_003_001",
+                "rule_string": "-w /var/spool/cron/crontabs/ -p wa -k user_crontab_mod",
+                "description": "Monitor user crontabs for modifications.",
+                "noisy": false,
+                "services": ["cron"]
+              },
+              {
+                "id": "rule_T1053_003_002",
+                "rule_string": "-w /etc/crontab -p wa -k system_crontab_mod",
+                "description": "Monitor system crontab for modifications (can be noisy).",
+                "noisy": true,
+                "services": ["cron"]
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "Tactic_Persistence": {
+    "description": "Adversaries try to maintain their foothold.",
+    "techniques": {
+      "T1098": {
+        "name": "Account Manipulation",
+        "description": "Adversaries may manipulate accounts to maintain their foothold.",
+        "rules": [
+          {
+            "id": "rule_T1098_generic_001",
+            "rule_string": "-w /etc/passwd -p wa -k passwd_change",
+            "description": "Monitor /etc/passwd for changes (generic account manipulation).",
+            "noisy": false,
+            "services": ["auth_system"]
+          }
+        ],
+        "subtechniques": {
+          "T1098.004": {
+            "name": "SSH Authorized Keys",
+            "description": "Adversaries may add SSH keys to user accounts to maintain access.",
+            "rules": [
+              {
+                "id": "rule_T1098_004_001",
+                "rule_string": "-w /home/*/.ssh/authorized_keys -p wa -k ssh_auth_keys_change",
+                "description": "Monitor authorized_keys file for all users.",
+                "noisy": false,
+                "services": ["ssh"]
+              },
+              {
+                "id": "rule_T1098_004_002",
+                "rule_string": "-w /root/.ssh/authorized_keys -p wa -k ssh_root_auth_keys_change",
+                "description": "Monitor root's authorized_keys file.",
+                "noisy": false,
+                "services": ["ssh"]
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
