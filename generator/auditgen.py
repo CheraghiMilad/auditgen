@@ -1,19 +1,22 @@
 import argparse
 import json
-import os
 from colorama import Fore, Style, init
 
-# Initialize colorama for colored output
+# Initialize colorama for colored console output with auto reset
 init(autoreset=True)
 
-# Define the path to the unified JSON file
-UNIFIED_RULES_FILE = 'data/unified_audit_rules.json' # Make sure this file exists with the new structure
+# Path to the unified JSON rules file
+UNIFIED_RULES_FILE = 'data/unified_audit_rules.json'  # Path to the unified JSON file
+
 
 def load_json_rules(file_path):
-    """Loads JSON data from a specified file."""
+    """Load JSON data from a file and handle errors gracefully."""
     try:
         with open(file_path, 'r', encoding='utf-8') as f:
-            return json.load(f)
+            data = json.load(f)
+            # If JSON structure changes, adapt here, e.g.:
+            # return data.get('rules', data)
+            return data
     except FileNotFoundError:
         print(f"{Fore.RED}[Error] File not found: {file_path}")
     except json.JSONDecodeError:
@@ -22,170 +25,195 @@ def load_json_rules(file_path):
         print(f"{Fore.RED}[Error] Unexpected error loading {file_path}: {e}")
     return {}
 
-# --- Helper for parsing arguments with types ---
+
 def parse_name_type_list(arg_list):
     """
-    Parses a list of arguments that may include a type filter (e.g., "ssh:watch", "T1059:syscall").
-    Returns a list of (name, type_filter_str) tuples.
+    Parse list of arguments with optional type filters.
+    Example input: ["ssh:watch", "T1059:syscall"]
+    Returns list of tuples: [(name, type_filter), ...]
     """
     valid_types = {'watch', 'syscall', 'all'}
     parsed_items = []
 
-    if not arg_list: # Handle None or empty list gracefully
+    if not arg_list:
         return []
 
     for item in arg_list:
-        name, rule_type = item, 'all' # Default type is 'all'
+        name, rule_type = item, 'all'  # Default filter type is 'all'
         if ':' in item:
-            name, type_str = item.split(':', 1)
-            type_str = type_str.lower()
-            if type_str not in valid_types:
-                print(f"{Fore.YELLOW}[!] Warning: Unknown filter type '{type_str}' for '{name}', defaulting to 'all'")
-            rule_type = type_str
+            name_part, type_part = item.split(':', 1)
+            type_part = type_part.lower()
+            if type_part not in valid_types:
+                print(f"{Fore.YELLOW}[!] Warning: Unknown filter type '{type_part}' for '{name_part}', defaulting to 'all'")
+            else:
+                rule_type = type_part
+            name = name_part
         parsed_items.append((name, rule_type))
+
     return parsed_items
 
-# --- New Filtering Logic ---
 
 def applies_rule_type_filter(rule_string, rule_type_filter):
-    """Checks if a rule string matches the given 'watch' or 'syscall' type filter."""
+    """
+    Check if the rule string matches the requested type filter:
+    - 'watch' means rules starting with '-w'
+    - 'syscall' means rules starting with '-a'
+    - 'all' means no filtering
+    """
     if rule_type_filter == 'all':
         return True
+
     line = rule_string.strip()
-    if rule_type_filter == 'watch' and line.startswith('-w'):
-        return True
-    if rule_type_filter == 'syscall' and line.startswith('-a'):
-        return True
+    if rule_type_filter == 'watch':
+        return line.startswith('-w')
+    if rule_type_filter == 'syscall':
+        return line.startswith('-a')
+
     return False
 
+
 def get_filtered_rules(unified_data, tactic_filter=None, technique_filters=None, service_filters=None, exclude_noisy=False):
-    """
-    Traverses the unified JSON data to collect rules based on provided filters.
-
-    Args:
-        unified_data (dict): The loaded unified audit rules JSON data.
-        tactic_filter (str, optional): Filter by MITRE ATT&CK Tactic name (e.g., "Execution").
-        technique_filters (list, optional): List of (Technique ID, rule_type) tuples.
-        service_filters (list, optional): List of (Service Name, rule_type) tuples.
-        exclude_noisy (bool): If True, exclude rules marked as "noisy".
-
-    Returns:
-        list: A list of rule dictionaries matching the criteria.
-    """
     matched_rules = []
-
     if not unified_data:
         return []
 
-    # Normalize input filters to lowercase for case-insensitive matching
     tactic_filter_lower = tactic_filter.lower() if tactic_filter else None
+    tech_id_to_type = {tech: t for tech, t in technique_filters} if technique_filters else {}
+    service_name_to_type = {svc: t for svc, t in service_filters} if service_filters else {}
 
-    # Pre-process technique and service filters for faster lookup
-    # This is where the original error was, `service_filters` or `technique_filters` could be None
-    # if `parse_name_type_list` returned None. Now it returns [], so the `if service_filters` check is fine.
-    tech_id_to_type = {tup[0]: tup[1] for tup in technique_filters} if technique_filters else {}
-    service_name_to_type = {tup[0]: tup[1] for tup in service_filters} if service_filters else {}
-
-
-    for tactic_full_key, tactic_data in unified_data.items():
-        current_tactic_name = tactic_full_key.split('_', 1)[-1]
+    for tactic_key, tactic_data in unified_data.items():
+        current_tactic_name = tactic_key.split('_', 1)[-1]
 
         if tactic_filter_lower and current_tactic_name.lower() != tactic_filter_lower:
             continue
 
         for tech_id, tech_obj in tactic_data.get('techniques', {}).items():
-            
-            # Determine if this technique (or any of its sub-techniques) is targeted by the filter
-            is_tech_or_subtech_targeted = False
-            if tech_id_to_type:
+            # تعیین کنید که آیا این تکنیک یا ساب‌تکنیک باید آورده شود
+            # اگر فیلتر تکنیک‌ها تعریف شده است
+            if technique_filters:
+                # اگر این تکنیک صریحا در فیلتر است
                 if tech_id in tech_id_to_type:
-                    is_tech_or_subtech_targeted = True
-                else: # Check if any sub-technique of this technique is targeted
-                    for sub_tech_id_filter_key in tech_id_to_type.keys():
-                        if sub_tech_id_filter_key.startswith(tech_id + '.'):
-                            is_tech_or_subtech_targeted = True
-                            break
-            else: # No technique filters provided, so consider all techniques
-                is_tech_or_subtech_targeted = True
+                    # نمایش همه رول‌های تکنیک اصلی به اضافه همه رول‌های تمام ساب‌تکنیک‌هایش
+                    tech_type_filter = tech_id_to_type[tech_id]
 
-            if not is_tech_or_subtech_targeted:
-                continue
+                    # رول‌های تکنیک اصلی
+                    for rule_obj in tech_obj.get('rules', []):
+                        if exclude_noisy and rule_obj.get('noisy', False):
+                            continue
+                        if tech_type_filter and not applies_rule_type_filter(rule_obj.get('rule_string', ''), tech_type_filter):
+                            continue
+                        if service_name_to_type:
+                            rule_services_lower = [s.lower() for s in rule_obj.get('services', [])]
+                            service_match = False
+                            for svc_name, svc_type in service_name_to_type.items():
+                                if svc_name.lower() in rule_services_lower:
+                                    if applies_rule_type_filter(rule_obj.get('rule_string', ''), svc_type):
+                                        service_match = True
+                                        break
+                            if not service_match:
+                                continue
+                        matched_rules.append(rule_obj)
 
+                    # همه رول‌های ساب‌تکنیک‌ها (بدون توجه به فیلتر روی ساب‌تکنیک‌ها)
+                    for sub_tech_id, sub_tech_obj in tech_obj.get('subtechniques', {}).items():
+                        for rule_obj in sub_tech_obj.get('rules', []):
+                            if exclude_noisy and rule_obj.get('noisy', False):
+                                continue
+                            # روی رول‌های ساب‌تکنیک نوع فیلتر تکنیک اصلی را اعمال می‌کنیم
+                            if tech_type_filter and not applies_rule_type_filter(rule_obj.get('rule_string', ''), tech_type_filter):
+                                continue
+                            if service_name_to_type:
+                                rule_services_lower = [s.lower() for s in rule_obj.get('services', [])]
+                                service_match = False
+                                for svc_name, svc_type in service_name_to_type.items():
+                                    if svc_name.lower() in rule_services_lower:
+                                        if applies_rule_type_filter(rule_obj.get('rule_string', ''), svc_type):
+                                            service_match = True
+                                            break
+                                if not service_match:
+                                    continue
+                            matched_rules.append(rule_obj)
 
-            # --- Process rules directly under the technique ---
-            tech_type_filter = tech_id_to_type.get(tech_id) # Get specific type filter for this tech_id
+                # اگر این یک ساب‌تکنیک است، فقط رول‌های خودش را بیار
+                elif any(subtech == tech_id for subtech in tech_id_to_type):
+                    # فیلتر نوع مربوط به ساب‌تکنیک
+                    sub_tech_type_filter = tech_id_to_type.get(tech_id)
 
-            for rule_obj in tech_obj.get('rules', []):
-                if exclude_noisy and rule_obj.get('noisy', False):
+                    # چون این یک تکنیک اصلی نیست بلکه ساب‌تکنیک است، باید فقط رول‌های خودش را بیاوریم
+                    # اما این کد اینجا است برای تکنیک، پس رد می‌کنیم چون ساب‌تکنیک باید جایی دیگر باشد
                     continue
-
-                # Rule type filter for this technique's rules
-                if tech_type_filter and not applies_rule_type_filter(rule_obj.get('rule_string', ''), tech_type_filter):
-                    continue
-
-                # Service filter logic
-                service_match = False
-                if service_name_to_type: # If any service filter is present
-                    rule_services_lower = [s.lower() for s in rule_obj.get('services', [])]
-                    for req_service_name, req_service_type in service_name_to_type.items():
-                        if req_service_name.lower() in rule_services_lower:
-                            if applies_rule_type_filter(rule_obj.get('rule_string', ''), req_service_type):
-                                service_match = True
-                                break
-                else: # No service filter, so all services implicitly match
-                    service_match = True
-
-                if service_match:
-                    matched_rules.append(rule_obj)
-                    # print(f"{Fore.GREEN}[+] Added rule for technique {tech_id}: {rule_obj.get('description', 'No description')}")
-
-
-            # --- Process sub-techniques ---
-            for sub_tech_id, sub_tech_obj in tech_obj.get('subtechniques', {}).items():
-                
-                # Check if this sub-technique is specifically targeted
-                is_subtech_targeted = False
-                if tech_id_to_type:
-                    if sub_tech_id in tech_id_to_type:
-                        is_subtech_targeted = True
                 else:
-                    is_subtech_targeted = True # No tech filters, so all sub-techs are candidates
-
-                if not is_subtech_targeted:
+                    # اگر تکنیک یا ساب‌تکنیک در فیلتر نبود، رد کن
                     continue
-
-                sub_tech_type_filter = tech_id_to_type.get(sub_tech_id) # Get specific type filter for this sub_tech_id
-
-                for rule_obj in sub_tech_obj.get('rules', []):
+            else:
+                # اگر هیچ فیلتر تکنیکی نبود، همه رول‌ها را بیاور
+                for rule_obj in tech_obj.get('rules', []):
                     if exclude_noisy and rule_obj.get('noisy', False):
                         continue
-
-                    # Rule type filter for this sub-technique's rules
-                    if sub_tech_type_filter and not applies_rule_type_filter(rule_obj.get('rule_string', ''), sub_tech_type_filter):
-                        continue
-
-                    service_match = False
                     if service_name_to_type:
                         rule_services_lower = [s.lower() for s in rule_obj.get('services', [])]
-                        for req_service_name, req_service_type in service_name_to_type.items():
-                            if req_service_name.lower() in rule_services_lower:
-                                if applies_rule_type_filter(rule_obj.get('rule_string', ''), req_service_type):
+                        service_match = False
+                        for svc_name, svc_type in service_name_to_type.items():
+                            if svc_name.lower() in rule_services_lower:
+                                if applies_rule_type_filter(rule_obj.get('rule_string', ''), svc_type):
                                     service_match = True
                                     break
-                    else:
-                        service_match = True
+                        if not service_match:
+                            continue
+                    matched_rules.append(rule_obj)
 
-                    if service_match:
+                for sub_tech_id, sub_tech_obj in tech_obj.get('subtechniques', {}).items():
+                    for rule_obj in sub_tech_obj.get('rules', []):
+                        if exclude_noisy and rule_obj.get('noisy', False):
+                            continue
+                        if service_name_to_type:
+                            rule_services_lower = [s.lower() for s in rule_obj.get('services', [])]
+                            service_match = False
+                            for svc_name, svc_type in service_name_to_type.items():
+                                if svc_name.lower() in rule_services_lower:
+                                    if applies_rule_type_filter(rule_obj.get('rule_string', ''), svc_type):
+                                        service_match = True
+                                        break
+                            if not service_match:
+                                continue
                         matched_rules.append(rule_obj)
-                        # print(f"{Fore.GREEN}[+] Added rule for sub-technique {sub_tech_id}: {rule_obj.get('description', 'No description')}")
+
+        # اینجا بررسی ساب‌تکنیک‌های خارج از تکنیک اصلی (در صورت وجود) -- احتمالاً نیاز نداریم چون ساب‌تکنیک‌ها داخل تکنیک‌ها هستند
+
+        # ولی اگر فیلتر روی ساب‌تکنیک بود که تکنیکش را شامل نمی‌شود، پس فقط رول‌های ساب‌تکنیک را بیاور
+        # این رو پایین‌تر می‌آورم برای خوانایی بهتر
+
+    # --- اضافه کردن بخشی برای ساب‌تکنیک‌ها که در تکنیک‌ها نیستند (اما در داده‌ها نیستند، ولی امن است اضافه کنیم) ---
+    if technique_filters:
+        for tactic_key, tactic_data in unified_data.items():
+            for tech_id, tech_obj in tactic_data.get('techniques', {}).items():
+                for sub_tech_id, sub_tech_obj in tech_obj.get('subtechniques', {}).items():
+                    if sub_tech_id in tech_id_to_type:
+                        # فقط رول‌های ساب‌تکنیک خاص را بیاور
+                        sub_tech_type_filter = tech_id_to_type[sub_tech_id]
+
+                        for rule_obj in sub_tech_obj.get('rules', []):
+                            if exclude_noisy and rule_obj.get('noisy', False):
+                                continue
+                            if sub_tech_type_filter and not applies_rule_type_filter(rule_obj.get('rule_string', ''), sub_tech_type_filter):
+                                continue
+                            if service_name_to_type:
+                                rule_services_lower = [s.lower() for s in rule_obj.get('services', [])]
+                                service_match = False
+                                for svc_name, svc_type in service_name_to_type.items():
+                                    if svc_name.lower() in rule_services_lower:
+                                        if applies_rule_type_filter(rule_obj.get('rule_string', ''), svc_type):
+                                            service_match = True
+                                            break
+                                if not service_match:
+                                    continue
+                            matched_rules.append(rule_obj)
 
     return matched_rules
 
 
-# --- Main Functions ---
-
 def list_items(list_type):
-    """Lists available services, tactics, techniques, or sub-techniques."""
+    """List available services, tactics, or techniques from the unified rules."""
     unified_data = load_json_rules(UNIFIED_RULES_FILE)
     if not unified_data:
         return
@@ -202,10 +230,12 @@ def list_items(list_type):
                         all_services.update(rule_obj.get('services', []))
         for service in sorted(all_services):
             print(f" - {service}")
+
     elif list_type == 'tactic':
         print(f"{Fore.CYAN}[Available Tactics]")
         for tactic_key in sorted(unified_data.keys()):
-            print(f" - {tactic_key.split('_', 1)[-1]}") # Print just the name, not "Tactic_"
+            print(f" - {tactic_key.split('_', 1)[-1]}")
+
     elif list_type == 'technique':
         print(f"{Fore.CYAN}[Available Techniques and Sub-Techniques]")
         for tactic_data in unified_data.values():
@@ -218,9 +248,7 @@ def list_items(list_type):
 
 
 def generate_rules(service_filters, technique_filters, output_path, tactic_filter=None, exclude_noisy=False):
-    """
-    Generates the audit rules file based on the selected criteria.
-    """
+    """Generate audit rules from unified JSON data and write them to output file."""
     unified_data = load_json_rules(UNIFIED_RULES_FILE)
     if not unified_data:
         return
@@ -231,7 +259,6 @@ def generate_rules(service_filters, technique_filters, output_path, tactic_filte
     print(f"  Service Filters: {service_filters if service_filters else 'All'}")
     print(f"  Exclude Noisy: {exclude_noisy}")
 
-
     matched_rules = get_filtered_rules(
         unified_data,
         tactic_filter=tactic_filter,
@@ -241,86 +268,49 @@ def generate_rules(service_filters, technique_filters, output_path, tactic_filte
     )
 
     if not matched_rules:
-        print(f"{Fore.YELLOW}\n[!] No matching rules found with the specified filters. Output file will not be created.")
+        print(f"{Fore.YELLOW}[!] No matching rules found for the given filters.")
         return
 
-    # Remove duplicates if any (e.g., same rule referenced by multiple services/techniques)
-    unique_rules = {}
-    for rule in matched_rules:
-        unique_rules[rule['rule_string']] = rule
+    try:
+        with open(output_path, 'w', encoding='utf-8') as out_file:
+            for rule in matched_rules:
+                rule_string = rule.get('rule_string', '').strip()
+                if rule_string:
+                    out_file.write(rule_string + '\n')
+        print(f"{Fore.GREEN}[Success] Rules written to: {output_path}\n")
+    except Exception as e:
+        print(f"{Fore.RED}[Error] Could not write to {output_path}: {e}")
 
-    final_rules_to_write = list(unique_rules.values())
-
-    os.makedirs(os.path.dirname(output_path) or '.', exist_ok=True)
-    with open(output_path, 'w', encoding='utf-8') as f:
-        f.write("# Generated Audit Rules\n\n")
-        for rule in final_rules_to_write:
-            desc = rule.get('description', '')
-            if desc:
-                f.write(f"# {desc}\n")
-            f.write(rule['rule_string'] + "\n\n")
-    print(f"{Fore.MAGENTA}\nRules written to: {os.path.abspath(output_path)}")
-
-def create_parser():
-    """Creates the argument parser for the CLI."""
-    p = argparse.ArgumentParser(
-        prog='auditgen.py',
-        description='Auditd Rule Generator CLI for MITRE ATT&CK and Service-Specific Rules.'
-    )
-    common = ('Provide list of items with optional rule type filter.\n'
-              'Format: name[:type]  e.g. ssh:watch T1059:syscall\n'
-              'Types: watch, syscall, all (default)')
-
-    p.add_argument(
-        '--service', nargs='+', metavar='SERVICE[:TYPE]', help=common
-    )
-    p.add_argument(
-        '--technique', nargs='+', metavar='TECH_ID[:TYPE]', help=common
-    )
-    p.add_argument(
-        '--tactic', metavar='TACTIC_NAME',
-        help='Filter by MITRE ATT&CK Tactic name (e.g., "Execution", "Persistence").'
-    )
-    p.add_argument(
-        '--exclude-noisy', action='store_true',
-        help='Exclude rules marked as "noisy" in the JSON data.'
-    )
-    p.add_argument(
-        '--output', default='output/audit.rules', metavar='PATH',
-        help='Output file path for the generated audit rules.'
-    )
-    p.add_argument(
-        '--list', choices=['service', 'tactic', 'technique'],
-        help='List available services, tactics, or techniques/sub-techniques from the JSON.'
-    )
-    return p
 
 def main():
-    """Main function to run the audit rule generator."""
-    parser = create_parser()
+    parser = argparse.ArgumentParser(
+        description='Generate audit rules from unified_audit_rules.json with advanced filtering options.'
+    )
+    parser.add_argument('-s', '--service', nargs='*',
+                        help='Filter rules by service names with optional type filter (e.g., ssh:watch)')
+    parser.add_argument('-t', '--technique', nargs='*',
+                        help='Filter rules by technique IDs with optional type filter (e.g., T1059:syscall)')
+    parser.add_argument('-T', '--tactic',
+                        help='Filter rules by tactic name (e.g., Execution)')
+    parser.add_argument('-o', '--output', default='audit.rules',
+                        help='Output filename for generated rules')
+    parser.add_argument('--exclude-noisy', action='store_true',
+                        help='Exclude noisy rules')
+    parser.add_argument('-l', '--list', choices=['service', 'tactic', 'technique'],
+                        help='List available services, tactics, or techniques')
+
     args = parser.parse_args()
 
     if args.list:
         list_items(args.list)
         return
 
-    if not args.service and not args.technique and not args.tactic:
-        parser.print_help()
-        print(f"\n{Fore.YELLOW}[!] Please specify at least one filter (--service, --technique, or --tactic) or --list to see available options.")
-        return
+    service_filters = parse_name_type_list(args.service) if args.service else None
+    technique_filters = parse_name_type_list(args.technique) if args.technique else None
+    tactic_filter = args.tactic
 
-    # Parse arguments including their optional type filters
-    # Call parse_name_type_list for each argument group separately.
-    service_filters_parsed = parse_name_type_list(args.service)
-    technique_filters_parsed = parse_name_type_list(args.technique)
+    generate_rules(service_filters, technique_filters, args.output, tactic_filter=tactic_filter, exclude_noisy=args.exclude_noisy)
 
-    generate_rules(
-        service_filters=service_filters_parsed,
-        technique_filters=technique_filters_parsed,
-        output_path=args.output,
-        tactic_filter=args.tactic,
-        exclude_noisy=args.exclude_noisy
-    )
 
 if __name__ == '__main__':
     main()
