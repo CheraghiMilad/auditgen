@@ -1,0 +1,18 @@
+display_name: 'persistent : Account Manipulation : SSH Authorized Keys'
+description: |
+  This detection focuses on identifying adversaries adding SSH authorized keys 
+  for persistent access to the system, which is a common tactic under 
+  Account Manipulation (T1098.004).
+author: Milad Cheraghi
+created: '2025-12-23'
+#modified: '2025-12-30'
+noisy: true
+services: ['ssh','cron']
+watch_rules:
+  - '-w /bin/bash -p x -k bash_execution'
+  - '-w /bin/bash -p xp -k bashrc_execution'
+syscall_rules:
+  - '-a always,exit -F perm=x -F auid!=-1 -F path=/sbin/modprobe -k modules'
+  - '-a always,exit -F perm=x -F auid!=-1 -F path=/sbin/lsmod -k modules'
+audit_rules_name:
+    - 'lnx_auditd_sample.yml'
