@@ -1,0 +1,51 @@
+type: map
+mapping:
+  display_name:
+    type: str
+    required: true
+
+  description:
+    type: str
+    required: true
+
+  author:
+    type: str
+    required: true
+
+  created:
+    type: str
+    required: true
+    pattern: '^\d{4}-\d{2}-\d{2}$'
+
+  modified:
+    type: str
+    required: false
+    pattern: '^\d{4}-\d{2}-\d{2}$'
+
+  noisy:
+    type: bool
+    required: true
+
+  services:
+    type: seq
+    required: true
+    sequence:
+      - type: str
+
+  watch_rules:
+    type: seq
+    required: true
+    sequence:
+      - type: str
+
+  syscall_rules:
+    type: seq
+    required: true
+    sequence:
+      - type: str
+
+  audit_rules_name:
+    type: seq
+    required: false
+    sequence:
+      - type: str
