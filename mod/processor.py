@@ -53,9 +53,7 @@ def process_files(args):
                     total_rules_written += 1
 
                 outfile.write("\n")
-
-        logging.info(f"Processed {matched_files_count} files. Total rules written: {total_rules_written}. Output: {output_path}")
-
+                
     except Exception as e:
         logging.error(f"Error writing output file {output_path}: {e}")
 
