@@ -1,4 +1,12 @@
 # __main__.py
+
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(message)s'
+)
+
 from mod.cli import parse_args
 from mod.lister import list_unique_items
 from mod.processor import process_files
